@@ -34,11 +34,11 @@ class Grafos:
         for i in range(len(df)):
             g.vs[i]['name'] = df.iloc[i, 0]
 
-        # Añadir el peso a las aristas (el tiempo de transporte)
+        # Añadir el peso a las aristas
         for i in range(len(df)):
             for j in range(1, len(df.columns)):
                 if df.iloc[i, j] != 0 and (j-1, i) not in edges:
-                    g.es[g.get_eid(i, j-1)]['Tiempo'] = df.iloc[i, j]
+                    g.es[g.get_eid(i, j-1)]['Weight'] = df.iloc[i, j]
 
         # Retornar
         return g
@@ -49,7 +49,9 @@ class Grafos:
 
         fig, ax = plt.subplots(figsize=(6, 6))
 
+        # Colorear las aristas adyacentes a nodos cerrados
         coloresAristas = ["#000000"] * len(self.grafo.es)
+        labelAristas = self.grafo.es["Weight"]
 
         # Colorear los nodos cerrados
         coloresVertices = []
@@ -57,6 +59,11 @@ class Grafos:
         for vertice in self.grafo.vs:
             if vertice["name"] in cerrados:
                 coloresVertices.append("#000000")
+                for pairVertices in self.grafo.get_edgelist():
+                    if pairVertices[0] == vertice.index or pairVertices[1] == vertice.index:
+                        eid = self.grafo.get_eid(pairVertices[0], pairVertices[1])
+                        coloresAristas[eid] = "#DEDEDE"
+                        labelAristas[eid] = ""
             else:
                 coloresVertices.append("#FF0000")
 
@@ -83,7 +90,7 @@ class Grafos:
             vertex_label_color="#616161",
             vertex_label_dist=1.5,
 
-            edge_label=self.grafo.es["Tiempo"],
+            edge_label=labelAristas,
             edge_color=coloresAristas,
             edge_label_color="#616161",
             edge_width=2
@@ -125,8 +132,8 @@ class Grafos:
                     if vAdj == v:
                         vAdj = edge.vertex_tuple[1]
 
-                    if vAdj["name"] not in nodosCerrados and distancia + edge["Tiempo"]< verticesDistancia[vAdj]:
-                        verticesDistancia[vAdj] = distancia + edge["Tiempo"]
+                    if vAdj["name"] not in nodosCerrados and distancia + edge["Weight"]< verticesDistancia[vAdj]:
+                        verticesDistancia[vAdj] = distancia + edge["Weight"]
                         heapq.heappush(pq, (verticesDistancia[vAdj], vAdj.index, vAdj))
                         predecesor[vAdj] = v
 
@@ -155,6 +162,10 @@ class Grafos:
 
 
     def recalcularDijkstra(self, nombreOrigen, nombreDestino, rutaAnterior, distanciaAnterior, nodosCerrados):
+
+        if nombreOrigen in nodosCerrados or nombreDestino in nodosCerrados:
+            return [], math.inf
+
         for cerrados in nodosCerrados:
             if cerrados in rutaAnterior:
                 dictRuta, distancias = self.algDijkstra(nombreOrigen, nodosCerrados)

@@ -508,7 +508,7 @@ class InterfazGrafos:
 
         # Actualizar distancia
         if distancia == math.inf:
-            self.labelDistanciaValor.config(text="no se puede llegar al destino")
+            self.labelDistanciaValor.config(text="No se puede llegar al destino")
         else:
             self.labelDistanciaValor.config(text=str(distancia))
 
