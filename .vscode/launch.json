@@ -5,9 +5,9 @@
       "name": "Python: main",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/Main/Main",
+      "program": "${workspaceFolder}/Main/Main.py",
       "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
+      "cwd": "${workspaceFolder}/Main",
       "env": {
         "PYTHONPATH": "${workspaceFolder}"
       }
