@@ -21,14 +21,14 @@ class Grafos:
         edges = []
         for i in range(len(df)):
             for j in range(1, len(df.columns)):
-                if df.iloc[i, j] != 0 and (j-1, i) not in edges:
+                if df.iloc[i, j] != 0:
                     edges.append( (i, j-1) )
                     
 
         nVertices = len(df)
 
         # Instanciar el objeto grafo
-        g = ig.Graph(nVertices, edges)
+        g = ig.Graph(nVertices, edges, directed = True)
 
         # Añadir nombres a los vértices
         for i in range(len(df)):
@@ -125,10 +125,11 @@ class Grafos:
 
             if distancia <= verticesDistancia[v]:
 
-                for indexEdge in self.grafo.incident(index):
+                for indexEdge in self.grafo.incident(index, mode = "out"):
+                    
                     edge = self.grafo.es[indexEdge]
-
                     vAdj = edge.vertex_tuple[0]
+
                     if vAdj == v:
                         vAdj = edge.vertex_tuple[1]
 
