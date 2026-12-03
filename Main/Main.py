@@ -3,7 +3,7 @@ import math
 import shutil
 import tkinter as tk
 from tkinter import filedialog
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 
 from grafosDinamicos.Grafos import Grafos
 
@@ -24,6 +24,7 @@ class InterfazGrafos:
 
         self.imagenTk = None
         self.varsNodos = {}
+        self.esDirigido = tk.BooleanVar(master=self.root, value=False)
 
         self.contenedor = tk.Frame(self.root, bg="white")
         self.contenedor.pack(fill="both", expand=True)
@@ -43,6 +44,7 @@ class InterfazGrafos:
         self.nodosCerrados = []
         self.varsNodos = {}
         self.imagenTk = None
+        self.esDirigido.set(False)
 
     def crearEntrada(self, parent, ancho=30):
         marco = tk.Frame(parent, bg="black", padx=2, pady=2)
@@ -69,6 +71,71 @@ class InterfazGrafos:
         labelDestino.config(image=self.imagenTk)
 
     # Widget 1
+
+    def crearSelectorGrafoDirigido(self, parent):
+        selector = tk.Frame(parent, bg="white")
+
+        iconoAyuda = tk.Canvas(
+            selector, width=24, height=24, bg="white", cursor="question_arrow",
+            takefocus=True, highlightthickness=1, highlightbackground="white",
+            highlightcolor="#555555"
+        )
+        iconoAyuda.create_oval(3, 3, 23, 23, outline="#242424", width=2)
+        iconoAyuda.create_text(13, 13, text="?", font=("Arial", 11, "bold"), fill="#242424")
+        iconoAyuda.pack(side="left", anchor="n", padx=(0, 6), pady=(2, 0))
+
+        mensaje = tk.Label(
+            self.contenedor,
+            text=(
+                "En un grafo dirigido, cada conexión tiene un sentido. En la matriz, "
+                "la fila indica el origen y la columna, el destino.\n\n"
+                "Un 5 en la fila A, columna B, indica que ir directamente de A a B "
+                "cuesta 5. Para el regreso, consulta la fila B, columna A. "
+                "Un 2 indica que volver cuesta 2. Un 0 indica que no hay conexión "
+                "directa en ese sentido."
+            ),
+            font=("Arial", 11), bg="#f7f7f7", fg="black",
+            justify="left", wraplength=320, padx=10, pady=8, relief="solid", borderwidth=1
+        )
+
+        def mostrarAyuda(evento):
+            posicionIcono = iconoAyuda.winfo_rooty() - self.contenedor.winfo_rooty()
+            espacioDebajo = self.contenedor.winfo_height() - posicionIcono - iconoAyuda.winfo_height()
+            if espacioDebajo >= mensaje.winfo_reqheight() + 6:
+                mensaje.place(in_=iconoAyuda, rely=1, y=6)
+            else:
+                mensaje.place(in_=iconoAyuda, y=-6, anchor="sw")
+            mensaje.lift()
+
+        def ocultarAyuda(evento):
+            mensaje.place_forget()
+
+        iconoAyuda.bind("<Enter>", mostrarAyuda)
+        iconoAyuda.bind("<Leave>", ocultarAyuda)
+        iconoAyuda.bind("<FocusIn>", mostrarAyuda)
+        iconoAyuda.bind("<FocusOut>", ocultarAyuda)
+        iconoAyuda.bind("<Escape>", ocultarAyuda)
+
+        circulo = Image.new("RGBA", (48, 48))
+        dibujo = ImageDraw.Draw(circulo)
+        dibujo.ellipse((6, 6, 41, 41), outline="#242424", width=4)
+        desactivado = ImageTk.PhotoImage(circulo.resize((24, 24), Image.Resampling.LANCZOS), master=selector)
+        dibujo.ellipse((14, 14, 33, 33), fill="#242424")
+        activado = ImageTk.PhotoImage(circulo.resize((24, 24), Image.Resampling.LANCZOS), master=selector)
+
+        opcion = tk.Checkbutton(
+            selector, text="la matriz es de un grafo dirigido",
+            variable=self.esDirigido, image=desactivado, selectimage=activado,
+            compound="right", indicatoron=False, font=("Arial", 13),
+            justify="left", wraplength=148, bg="white", fg="black",
+            activebackground="white", activeforeground="black", selectcolor="white",
+            borderwidth=0, relief="flat", offrelief="flat", overrelief="flat",
+            highlightthickness=1, highlightbackground="white", highlightcolor="#555555",
+            cursor="hand2"
+        )
+        opcion.imagenes = (desactivado, activado)
+        opcion.pack(side="left", anchor="n")
+        return selector
 
     def mostrarPantalla1(self):
         self.limpiarPantalla()
@@ -100,7 +167,7 @@ class InterfazGrafos:
             "- La matriz debe estar posicionada desde la casilla A1.\n"
             "- Las primeras celdas de cada fila y columna deben contener los\n nombres de los lugares de origen y destino, en el mismo orden.\n"
             "- Las celdas interiores deben contener las respectivas ponderaciones.\n"
-            "- La matriz en la hoja de Excel debe ser simétrica.\n"
+            "- Para un grafo no dirigido, la matriz en Excel debe ser simétrica.\n"
             "Ejemplo:"
         )
 
@@ -133,8 +200,19 @@ class InterfazGrafos:
 
         labelPresentacion.pack(pady=(0, 25))
 
+        seccionArchivo = tk.Frame(marcoPrincipal, bg="white")
+        seccionArchivo.pack(fill="x")
+        seccionArchivo.columnconfigure((0, 1), weight=1, uniform="laterales")
+        margenLateral = 44
+
+        selectorDirigido = self.crearSelectorGrafoDirigido(seccionArchivo)
+        selectorDirigido.grid(row=0, column=0, sticky="nw", padx=(margenLateral, 0))
+
+        marcoArchivo = tk.Frame(seccionArchivo, bg="white")
+        marcoArchivo.grid(row=0, column=1, sticky="ne", padx=(0, margenLateral))
+
         ingresarArchivo = tk.Label(
-            marcoPrincipal,
+            marcoArchivo,
             text="Ingrese archivo .xlsx",
             font=("Arial", 16),
             bg="white",
@@ -143,7 +221,7 @@ class InterfazGrafos:
         ingresarArchivo.pack(pady=(0, 15))
 
         botonArchivo = tk.Button(
-            marcoPrincipal,
+            marcoArchivo,
             text="Subir archivo",
             font=("Arial", 14),
             bg="#e6e6e6",
@@ -176,9 +254,11 @@ class InterfazGrafos:
             )
             return
 
+        archivoLocal = "transporteMatriz.xlsx"
         try:
-            shutil.copy(rutaArchivo, "transporteMatriz.xlsx")
-            self.g1 = Grafos("Grafo1", "transporteMatriz.xlsx")
+            if not os.path.isfile(archivoLocal) or not os.path.samefile(rutaArchivo, archivoLocal):
+                shutil.copy(rutaArchivo, archivoLocal)
+            self.g1 = Grafos("Grafo1", self.esDirigido.get(), archivoLocal)
             self.mostrarPantalla2()
         except Exception:
             self.labelErrorArchivo.config(

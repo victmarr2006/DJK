@@ -1,5 +1,6 @@
 import heapq
 import math
+from numbers import Real
 import pandas as pd # Manejo de excel
 import igraph as ig # Librería de grafos eficientes
 import matplotlib.pyplot as plt # Librería para imágenes
@@ -7,28 +8,75 @@ import matplotlib.pyplot as plt # Librería para imágenes
 
 class Grafos:
 
-    def __init__(self, nombre, file):
+    def __init__(self, nombre, esDirigido, file):
         self.nombre = nombre
-        self.grafo = self.crearGrafoExcel(file) # Se pone "self" para usar métodos dentro de la 
-        
+        self.esDirigido = esDirigido
+        self.grafo = self.crearGrafoExcel(file, esDirigido) # Se pone "self" para usar métodos dentro de la 
 
-    def crearGrafoExcel(self, file):
+    def crearGrafoExcel(self, file, esDirigido):
 
         # Pasar el Excel a DataFrame
         df = pd.read_excel(file)
+
+        if esDirigido:
+            return self.crearGrafoDirigido(df)
+        else:
+            return self.crearGrafoNoDirigido(df)
+
+
+    @staticmethod
+    def esPesoValido(peso):
+        return (
+            isinstance(peso, Real)
+            and not isinstance(peso, bool)
+            and math.isfinite(peso)
+            and peso != 0
+        )
+
+    def crearGrafoDirigido(self, df):
+    
+            # Proceso de buscar edges y número de vértices
+            edges = []
+            for i in range(len(df)):
+                for j in range(1, len(df.columns)):
+                    if self.esPesoValido(df.iloc[i, j]) and i != j-1:
+                        edges.append( (i, j-1) )
+                        
+        
+            nVertices = len(df)
+        
+            # Instanciar el objeto grafo
+            g = ig.Graph(nVertices, edges, directed=True)
+        
+            # Añadir nombres a los vértices
+            for i in range(len(df)):
+                g.vs[i]['name'] = df.iloc[i, 0]
+        
+            # Añadir el peso a las aristas
+            for i in range(len(df)):
+                for j in range(1, len(df.columns)):
+                    if self.esPesoValido(df.iloc[i, j]) and i != j-1:
+                        g.es[g.get_eid(i, j-1)]['Weight'] = df.iloc[i, j]
+        
+            # Retornar
+            return g
+    
+
+
+    def crearGrafoNoDirigido(self, df):
 
         # Proceso de buscar edges y número de vértices
         edges = []
         for i in range(len(df)):
             for j in range(1, len(df.columns)):
-                if df.iloc[i, j] != 0:
+                if self.esPesoValido(df.iloc[i, j]) and (j-1, i) not in edges and i != j-1:
                     edges.append( (i, j-1) )
                     
 
         nVertices = len(df)
 
         # Instanciar el objeto grafo
-        g = ig.Graph(nVertices, edges, directed = True)
+        g = ig.Graph(nVertices, edges)
 
         # Añadir nombres a los vértices
         for i in range(len(df)):
@@ -37,7 +85,7 @@ class Grafos:
         # Añadir el peso a las aristas
         for i in range(len(df)):
             for j in range(1, len(df.columns)):
-                if df.iloc[i, j] != 0 and (j-1, i) not in edges:
+                if self.esPesoValido(df.iloc[i, j]) and (j-1, i) not in edges and i != j-1:
                     g.es[g.get_eid(i, j-1)]['Weight'] = df.iloc[i, j]
 
         # Retornar
@@ -73,29 +121,56 @@ class Grafos:
                 u = self.grafo.vs.find(name=ruta[i]).index
                 v = self.grafo.vs.find(name=ruta[i + 1]).index
 
-                eid = self.grafo.get_eid(u, v)
+                if(self.esDirigido):
+                    eid = self.grafo.get_eid(u, v, directed=True)
+                else:
+                    eid = self.grafo.get_eid(u, v)
 
                 coloresAristas[eid] = "#00AA00"
 
-        ig.plot(
-            self.grafo,
-            target=ax,
-            layout="circle",
+        if(self.esDirigido):
+            ig.plot(
+                self.grafo,
+                target=ax,
+                layout="circle",
+            
+                vertex_size=32,
+                vertex_frame_width=2.5,
+                vertex_frame_color="#000000",
+                vertex_color=coloresVertices,
+                vertex_label=self.grafo.vs["name"],
+                vertex_label_color="#616161",
+                vertex_label_dist=1.5,
+            
+                edge_label=labelAristas,
+                edge_color=coloresAristas,
+                edge_label_color="#616161",
+                edge_width=2,
 
-            vertex_size=32,
-            vertex_frame_width=2.5,
-            vertex_frame_color="#000000",
-            vertex_color=coloresVertices,
-            vertex_label=self.grafo.vs["name"],
-            vertex_label_color="#616161",
-            vertex_label_dist=1.5,
+                autocurve = True
+            )
+        else:
+            ig.plot(
+                self.grafo,
+                target=ax,
+                layout="circle",
+            
+                vertex_size=32,
+                vertex_frame_width=2.5,
+                vertex_frame_color="#000000",
+                vertex_color=coloresVertices,
+                vertex_label=self.grafo.vs["name"],
+                vertex_label_color="#616161",
+                vertex_label_dist=1.5,
+            
+                edge_label=labelAristas,
+                edge_color=coloresAristas,
+                edge_label_color="#616161",
+                edge_width=2
+            )
+            
 
-            edge_label=labelAristas,
-            edge_color=coloresAristas,
-            edge_label_color="#616161",
-            edge_width=2
-        )
-
+        
         # Guardar imagen
         fig.savefig("imagenGrafo.png", dpi=300, bbox_inches="tight")
 
@@ -125,11 +200,14 @@ class Grafos:
 
             if distancia <= verticesDistancia[v]:
 
-                for indexEdge in self.grafo.incident(index, mode = "out"):
-                    
+                incidentEdges = self.grafo.incident(index)
+
+                if(self.esDirigido):
+                    incidentEdges = self.grafo.incident(index, mode="out")
+
+                for indexEdge in incidentEdges:
                     edge = self.grafo.es[indexEdge]
                     vAdj = edge.vertex_tuple[0]
-
                     if vAdj == v:
                         vAdj = edge.vertex_tuple[1]
 
